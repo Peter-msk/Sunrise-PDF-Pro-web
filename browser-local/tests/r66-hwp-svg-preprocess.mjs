@@ -34,7 +34,7 @@ function fakeImage(){
  const attr={name:'href',value:'data:image/gif;base64,'+Buffer.from('GIF89a').toString('base64')};
  return {attributes:[attr],attr};
 }
-function gifEnv({imgs=[fakeImage()],decode,encode,stepMs=30,pageMs=95,signal}={}){
+function gifEnv({imgs=[fakeImage()],decode,encode,stepMs=30,pageMs=95,signal,now=()=>0}={}){
  let closed=0,canvasCleared=0;
  const bitmap={width:1,height:1,close(){closed++;}};
  const ctx={drawImage(){},getImageData(){return {data:new Uint8Array([0,0,0,255])}}};
@@ -48,7 +48,7 @@ function gifEnv({imgs=[fakeImage()],decode,encode,stepMs=30,pageMs=95,signal}={}
   const timeoutPromise=new Promise((_,reject)=>{id=setTimeout(()=>reject(Error(code)),timeout);if(abort){remove=()=>reject(new DOMException('취소','AbortError'));abort.addEventListener('abort',remove,{once:true});}});
   return Promise.race([result,timeoutPromise]).finally(()=>{active=false;clearTimeout(id);if(remove)abort.removeEventListener('abort',remove);});
  };
- const env={DOMParser,XMLSerializer,Blob,Uint8Array,atob,DOMException,Date,Error,console,
+ const env={DOMParser,XMLSerializer,Blob,Uint8Array,atob,DOMException,Date:{now},Error,console,
   validateStaticGif:()=>({width:1,height:1}),
   waitForImageOperation:realWait,
   encodeGifPixels:encode??(async()=> 'data:image/png;base64,abc'),
@@ -124,7 +124,10 @@ test('cancelled signal avoids starting GIF decoder',async()=>{
 });
 test('whole GIF page deadline caps sequential async image operations',async()=>{
  const imgs=[fakeImage(),fakeImage(),fakeImage()];
- const g=gifEnv({imgs,stepMs:75,pageMs:55,decode:async()=>{await delay(20);return {width:1,height:1,close(){}};},encode:async()=>{await delay(20);return 'data:image/png;base64,aa';}});
+ let elapsed=0;
+ const g=gifEnv({imgs,stepMs:75,pageMs:55,now:()=>elapsed,
+  decode:async()=>{elapsed+=20;return {width:1,height:1,close(){}};},
+  encode:async()=>{elapsed+=20;return 'data:image/png;base64,aa';}});
  await assert.rejects(g.run(),/GIF_PAGE_TIMEOUT/);
 });
 

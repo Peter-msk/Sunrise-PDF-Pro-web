@@ -68,5 +68,5 @@ test('DEV36: no old inline tools; both Worker and standalone CSS allow wrapped f
  assert.match(OPERATIONS_R56_CSS,/overflow-wrap:anywhere/);
  assert.match(standalone,/href="\.\/src\/styles\/file-queue\.css"/);
  assert.doesNotMatch(standalone,/<style\b/);
- assert.equal(externalCSS.trim(),OPERATIONS_R56_CSS.trim());
+ assert.equal(externalCSS.replaceAll('\r\n','\n').trim(),OPERATIONS_R56_CSS.trim());
 });

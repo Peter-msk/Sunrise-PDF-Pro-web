@@ -35,6 +35,7 @@ test('technical failures are rendered as actionable Korean, original exception d
  }
  assert.equal(outputModeText['direct-trial'],'정밀 변환');
  assert.equal(describeConversionError('문서가 없습니다.'),'문서가 없습니다.');
+ assert.match(describeConversionError('PNG_HEADER_DIMENSIONS_INVALID'),/가로·세로 크기.*새 PNG로 저장/);
 });
 test('public homepage avoids internal engine/release text',()=>{
  for(const section of ['home','features']){

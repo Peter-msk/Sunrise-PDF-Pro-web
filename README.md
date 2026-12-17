@@ -37,7 +37,7 @@
 
 ## Windows CMD 인수 및 빌드
 
-Node.js 22.16.0 환경을 권장합니다. Git과 npm이 필요합니다.
+Node.js 24.24.0 LTS 환경을 권장합니다. Git과 npm이 필요합니다.
 
 ```cmd
 git clone --branch release/dev75-production-20261127 --single-branch https://github.com/Peter-msk/Sunrise-PDF-Pro-web.git

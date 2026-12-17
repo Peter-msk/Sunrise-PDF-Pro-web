@@ -1,11 +1,16 @@
 import {cooperativeYield} from './cooperative-yield.mjs';
 import {Zip,ZipPassThrough} from 'fflate';
 
+const WINDOWS_DEVICE_BASE = /^(?:con|prn|aux|nul|clock\$|(?:com|lpt)[1-9¹²³])(?: *\.|$)/i;
+
 export function uniquePdfNames(files){
  const used=new Set();
- return files.map((file,index)=>{
-  let base=String(file.name||'문서').replace(/\.(?:hwp|hwpx|xls|xlsx|jpg|jpeg|png)$/i,'')
-   .replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^\.+|\.+$/g,'').trim().slice(0,150)||'문서';
+ return files.map(file=>{
+  let base=String(file.name||'문서').normalize('NFC').replace(/\.(?:hwp|hwpx|xls|xlsx|jpg|jpeg|png)$/i,'')
+   .replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,150)
+   .replace(/[\uD800-\uDBFF]$/,'').replace(/[.\s]+$/g,'')||'문서';
+  // Chrome can rename an individual Windows download, but it cannot fix an entry inside a ZIP.
+  if(WINDOWS_DEVICE_BASE.test(base))base='_'+base;
   let name=base+'.pdf',n=2;
   while(used.has(name.toLocaleLowerCase('ko-KR')))name=base+' ('+(n++)+').pdf';
   used.add(name.toLocaleLowerCase('ko-KR'));
@@ -66,19 +71,21 @@ export function shouldAutoArchive(items,autoBytes=128*1024*1024){
 // Stream each finished PDF into the store-only ZIP writer. Avoid duplicating
 // every whole PDF as an ArrayBuffer before handing it to the archive.
 export async function makePdfArchive(items,signal,onProgress=()=>{}){
- const ready=items.filter(item=>item.state==='done'&&item.result?.pdf instanceof Blob);
+ const ready=items.flatMap((item,index)=>item.state==='done'&&item.result?.pdf instanceof Blob
+  ?[{index,pdf:item.result.pdf}]:[]);
  if(!ready.length)throw Error('다운로드할 변환 결과가 없습니다.');
  // ZIP32's actual format representation range, not a product file-count limit.
  const ZIP32_MAX=0xffffffff;
  // 0xffff is the ZIP64 sentinel, not a valid unambiguous ZIP32 entry count.
  if(ready.length>=0xffff)throw Error('ZIP_FORMAT_LIMIT: 표준 ZIP 파일 수 범위를 초과합니다. PDF를 개별 다운로드하거나 나누어 저장하세요.');
- const names=uniquePdfNames(ready.map(item=>item.file));
+ const names=uniquePdfNames(items.map(item=>item.file));
  let expectedBytes=22;
  for(let i=0;i<ready.length;i++){
-  const nameBytes=new TextEncoder().encode(names[i]).byteLength;
+  const {index,pdf}=ready[i];
+  const nameBytes=new TextEncoder().encode(names[index]).byteLength;
   // The central directory and local entry each contain their own header/name.
-  expectedBytes+=ready[i].result.pdf.size+76+nameBytes*2;
-  if(ready[i].result.pdf.size>ZIP32_MAX||expectedBytes>ZIP32_MAX)
+  expectedBytes+=pdf.size+76+nameBytes*2;
+  if(pdf.size>ZIP32_MAX||expectedBytes>ZIP32_MAX)
    throw Error('ZIP_FORMAT_LIMIT: 전체 ZIP이 표준 ZIP 형식의 크기 범위를 초과합니다. PDF를 개별 다운로드하세요.');
  }
  const chunks=[];let zipError=null;
@@ -89,8 +96,9 @@ export async function makePdfArchive(items,signal,onProgress=()=>{}){
  try{
   for(let index=0;index<ready.length;index++){
    if(signal?.aborted)throw new DOMException('ZIP 생성이 취소되었습니다.','AbortError');
-   const entry=new ZipPassThrough(names[index]);zip.add(entry);
-   const reader=ready[index].result.pdf.stream().getReader();
+   const item=ready[index];
+   const entry=new ZipPassThrough(names[item.index]);zip.add(entry);
+   const reader=item.pdf.stream().getReader();
    let partCount=0;
    try{
     while(true){

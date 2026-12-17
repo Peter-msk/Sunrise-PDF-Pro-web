@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.16.0'
+          node-version: '24.24.0'
       - name: Administrator regression
         run: node --test scripts/test-admin-setup.mjs scripts/test-admin-retention.mjs scripts/test-admin-operations.mjs scripts/test-dev69-trace-recovery.mjs scripts/test-dev70-admin-content.mjs scripts/test-dev71-admin-ui.mjs scripts/test-dev72-security.mjs
       - name: Worker asset contracts
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.16.0'
+          node-version: '24.24.0'
       - name: Install PDF inspection utilities
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Browser converter tests and distribution

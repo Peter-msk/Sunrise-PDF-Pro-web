@@ -7,6 +7,8 @@ export function describeConversionError(raw){
   return '문서를 열거나 분석하지 못했습니다. 파일 손상 여부를 확인한 뒤 다시 시도하세요.';
  if(/\bPDF_(?:OUTPUT|STREAM|RESULT)_[A-Z0-9_]+\b/.test(message))
   return 'PDF 저장을 완료하지 못했습니다. 다른 출력 방식 또는 개별 파일 재시도를 이용하세요.';
+ if(/\bPNG_HEADER_DIMENSIONS_INVALID\b/.test(message))
+  return 'PNG 파일의 가로·세로 크기를 읽을 수 없습니다. 원본 이미지를 열어 새 PNG로 저장하거나 온전한 파일을 다시 받아 변환하세요.';
  if(/\b(?:SVG_[A-Z0-9_]+|FONT_[A-Z0-9_]+|XLSX_[A-Z0-9_]+|IMAGE_[A-Z0-9_]+|FILE_READ_[A-Z0-9_]+)\b/.test(message))
   return '문서의 형식 또는 일부 내용 처리에 실패했습니다. 파일을 확인하거나 다른 출력 방식으로 다시 시도하세요.';
  if(/[A-Z][A-Z0-9]+(?:_[A-Z0-9]+){2,}/.test(message))

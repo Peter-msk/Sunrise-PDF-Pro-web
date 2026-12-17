@@ -39,6 +39,14 @@ test('DEV53 exact static family and embedding permission are mandatory',()=>{
  assert.throws(()=>validateDirectFace(kit,face(512),'Example'),/FONT_RESTRICTED/);
  assert.throws(()=>validateDirectFace(kit,{...face(),embeddingAllowed:false},'Example'),/FONT_INPUT/);
 });
+test('DEV53 font lists use the exact primary face and never a fallback',async()=>{
+ const listed=op('한글','"Example", Haansoft Batang');
+ assert.equal(planDirectText(listed).family,'Example');
+ assert.throws(()=>planDirectText(op('한글',', Haansoft Batang')),/STYLE/);
+ await assert.rejects(buildDirectPdf(doc([tree([listed])]),{
+  approvedFaces:[{...face(),family:'Haansoft Batang',bold:false,italic:false}],
+ }),/FONT_MISSING/);
+});
 test('DEV53 rejects missing glyph and contextual shaping',()=>{
  const p=planDirectText(op());validateIndependentGlyphs(fakeFont,p);
  assert.throws(()=>validateIndependentGlyphs({...fakeFont,hasGlyphForCodePoint:()=>false},p),/GLYPH/);

@@ -35,33 +35,54 @@ try{
  await page.goto(url,{waitUntil:'networkidle',timeout:45000});
  await page.waitForFunction(()=>document.getElementById('status')?.textContent?.includes('변환 준비 완료'),null,{timeout:30000});
  assert.equal(injected,1,'The browser must execute the isolated test converter');
- await page.locator('#source').setInputFiles([
+ const inputs=[
   {name:'filter.hwp',mimeType:'application/octet-stream',buffer:Buffer.alloc(20,7)},
   {name:'stream.hwpx',mimeType:'application/octet-stream',buffer:Buffer.alloc(20,8)},
   {name:'completed.xlsx',mimeType:'application/octet-stream',buffer:Buffer.alloc(20,9)}
- ]);
- await page.locator('#convert').click();
- await page.waitForFunction(()=>document.getElementById('done-count')?.textContent==='1'&&document.getElementById('failed-count')?.textContent==='2'&&document.getElementById('cancel')?.disabled,null,{timeout:35000});
+ ];
+ const row = name => page.locator('.file-row').filter({hasText:name});
+ const finishedLink = () => row('completed.xlsx').locator('a.download').getAttribute('href');
+ async function recoverOne(name){
+  const item=row(name),button=item.locator('.compat-retry');
+  if(!await button.isVisible())await item.getByText('작업',{exact:true}).click();
+  await button.click();
+ }
+ async function initialFailures(){
+  await page.locator('#source').setInputFiles(inputs);
+  await page.locator('#convert').click();
+  await page.waitForFunction(()=>document.getElementById('done-count')?.textContent==='1'&&document.getElementById('failed-count')?.textContent==='2'&&document.getElementById('cancel')?.disabled,null,{timeout:35000});
+ }
+ await initialFailures();
  assert.equal(await page.locator('.compat-retry').count(),2);
  assert.equal(await page.locator('#pdf-engine').inputValue(),'professional');
- assert.match(await page.locator('#file-list').innerText(),/SVG_FILTER_EFFECT_UNSUPPORTED/);
- assert.match(await page.locator('#file-list').innerText(),/PDF_STREAM_TIMEOUT/);
- const filterRow=page.locator('.file-row').filter({hasText:'filter.hwp'});
- await filterRow.locator('.compat-retry').click();
+ assert.match(await row('filter.hwp').innerText(),/혼합 방식으로 재시도/);
+ assert.match(await row('stream.hwpx').innerText(),/PDF 저장 완료 신호/);
+ const before=await finishedLink();
+ await recoverOne('filter.hwp');
  await page.waitForFunction(()=>document.getElementById('done-count')?.textContent==='2'&&document.getElementById('failed-count')?.textContent==='1'&&document.getElementById('cancel')?.disabled,null,{timeout:35000});
  assert.equal(await page.locator('#pdf-engine').inputValue(),'professional','global default must remain vector');
- assert.match(await page.locator('.file-row').filter({hasText:'completed.xlsx'}).innerText(),/변환 완료/);
- assert.match(await page.locator('.file-row').filter({hasText:'stream.hwpx'}).innerText(),/PDF_STREAM_TIMEOUT/);
- assert.match(await filterRow.innerText(),/변환 완료/);
- assert.match(await filterRow.innerText(),/혼합 PDF/);
+ assert.equal(await finishedLink(),before);
+ assert.equal(await row('stream.hwpx').getAttribute('data-state'),'failed');
+ assert.equal(await row('filter.hwp').getAttribute('data-state'),'done');
  assert.equal(await page.locator('.compat-retry').count(),1);
- await page.locator('.file-row').filter({hasText:'stream.hwpx'}).locator('.compat-retry').click();
+ await recoverOne('stream.hwpx');
  await page.waitForFunction(()=>document.getElementById('done-count')?.textContent==='3'&&document.getElementById('failed-count')?.textContent==='0'&&document.getElementById('cancel')?.disabled,null,{timeout:35000});
  assert.equal(await page.locator('.compat-retry').count(),0);
  assert.equal(await page.locator('#pdf-engine').inputValue(),'professional');
  const attempts=await page.evaluate(()=>window.__attempts);
  assert.deepEqual(attempts.filter(x=>x.name==='filter.hwp').map(x=>x.mode),['professional','hybrid-filter']);
  assert.deepEqual(attempts.filter(x=>x.name==='stream.hwpx').map(x=>x.mode),['professional','compat-raster']);
+ await page.locator('#reset').click();
+ await initialFailures();
+ const bulkBefore=await finishedLink();
+ await page.locator('#recover-failed').click();
+ await page.waitForFunction(()=>document.getElementById('done-count')?.textContent==='3'&&document.getElementById('cancel')?.disabled,null,{timeout:35000});
+ assert.equal(await page.locator('#failed-count').innerText(),'0');
+ assert.equal(await finishedLink(),bulkBefore);
+ assert.equal(await page.locator('#pdf-engine').inputValue(),'professional');
+ assert.deepEqual(await page.evaluate(()=>window.__attempts.slice(-2)),[
+  {name:'filter.hwp',mode:'hybrid-filter'}, {name:'stream.hwpx',mode:'compat-raster'}
+ ]);
  assert.deepEqual(pageErrors,[],'no uncaught UI errors');
- console.log('RECOVERY_BROWSER_REAL_UI_PASS: both real error classes recovered individually; successful queue items untouched; vector remains default');
+ console.log('RECOVERY_BROWSER_REAL_UI_PASS: single-file and bulk recovery selected the correct engines and kept completed PDFs');
 }finally{await browser.close();}

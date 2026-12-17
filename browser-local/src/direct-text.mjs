@@ -3,6 +3,7 @@
  * No claim of general shaping, fallback or production readiness.
  */
 import {directFamilyKey as key,validateDirectFace} from './direct-font.mjs';
+import {splitFontFamilies} from './pdf-fonts.js';
 const fail=code=>{throw Error('DIRECT_PDF_TEXT_'+code);};
 import {isCoordinate as finite,isRecord as plain,isRgbHex} from './direct-contract.mjs';
 const near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=.002;
@@ -24,7 +25,9 @@ export function planDirectText(op){
    'strikethrough','strikeShape','outlineType','shadowType','shadowColor','shadowOffsetX','shadowOffsetY',
    'emboss','engrave','superscript','subscript','underlineColor','strikeColor','shadeColor','emphasisDot','kerning']);
  if(Object.keys(s).some(k=>!styleKeys.has(k)))fail('STYLE_EXTENSION');
- if(typeof s.fontFamily!=='string'||!key(s.fontFamily)||s.fontFamily.length>256||
+ // RHWP appends fallback families. Direct output requires the first family.
+ const family=splitFontFamilies(s.fontFamily)[0]?.replace(/^(['"])(.*)\1$/,'$2');
+ if(typeof s.fontFamily!=='string'||/^\s*,/.test(s.fontFamily)||!key(family)||s.fontFamily.length>256||
    !finite(s.fontSize)||s.fontSize<=0||s.fontSize>1024||!isRgbHex(s.color)||
    typeof s.bold!=='boolean'||s.italic!==false||s.ratio!==1||s.underline!=='none'||
    s.strikethrough!==false||s.outlineType!==0||s.shadowType!==0||s.emboss!==false||
@@ -53,7 +56,7 @@ export function planDirectText(op){
    glyphs.push({ch,x:m.e+c.origin.x,y:m.f});utf8=end;
  }
  if(op.positions.length>t.length&&op.positions[t.length]<=op.positions[t.length-1])fail('ADVANCE');
- return {plane:1,kind:'text',text:t,family:s.fontFamily,size:s.fontSize,color:s.color,bold:s.bold,glyphs};
+ return {plane:1,kind:'text',text:t,family,size:s.fontSize,color:s.color,bold:s.bold,glyphs};
 }
 // Legacy scalar replay is only valid where the font's actual whole-run
 // layout equals isolated glyph layout, including positioning.

@@ -53,6 +53,7 @@ test('invalid inputs reject and known classification remains bounded',()=>{
  assert.throws(()=>buildLocalBatchQaReport([],{generatedAt:'NAN'}),/LOCAL_QA_TIME_INVALID/);
  assert.equal(localQaErrorCode('XLSX_ZIP_LOCAL_HEADER_MISMATCH'),'XLSX_ZIP_ERROR');
  assert.equal(localQaErrorCode('PDF_STREAM_TIMEOUT (NO_FINAL_BYTES)'),'PDF_STREAM_TIMEOUT');
+ assert.equal(localQaErrorCode('PNG_HEADER_DIMENSIONS_INVALID: private.png'),'PNG_HEADER_DIMENSIONS_INVALID');
  assert.equal(localQaErrorCode(''),null);
 });
 test('UI integration allows download only by user click without external upload',async()=>{
